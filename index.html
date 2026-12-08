@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Min Kamp-Gameplan</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts: Oswald for sporty headings, Inter for clean readability -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Oswald', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom print styles so the app can still be printed cleanly on 1 A4 page */
+        @page {
+            size: A4 portrait;
+            margin: 8mm;
+        }
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #0f172a !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-sheet {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-900 font-sans min-h-screen pb-16 antialiased selection:bg-amber-400 selection:text-slate-950">
+
+    <!-- STICKY TOP NAVIGATION BAR (Hidden on print) -->
+    <nav class="no-print sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-lg">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-display font-bold text-lg shadow">
+                    <i class="fa-solid fa-crosshairs"></i>
+                </div>
+                <div>
+                    <div class="font-display text-white text-lg tracking-wider uppercase leading-none">Min Kamp-Gameplan</div>
+                    <div id="saveStatus" class="text-xs text-emerald-400 flex items-center gap-1.5 mt-0.5">
+                        <i class="fa-solid fa-circle-check text-[10px]"></i>
+                        <span>Gemt lokalt på denne enhed</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button type="button" id="btnNewMatch" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-semibold text-sm px-4 py-2.5 rounded-lg shadow transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Ny kamp</span>
+                </button>
+                <button type="button" onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 font-medium text-sm px-3.5 py-2.5 rounded-lg border border-slate-700 transition flex items-center gap-2 cursor-pointer" title="Print eller gem som PDF">
+                    <i class="fa-solid fa-print"></i>
+                    <span class="hidden sm:inline">PDF / Print</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- MAIN CONTAINER -->
+    <div class="max-w-4xl mx-auto px-3 sm:px-5 pt-5 sm:pt-7">
+
+        <!-- Storage Warning Banner (only shown if localStorage is blocked) -->
+        <div id="storageWarning" class="hidden no-print mb-4 bg-red-950/80 border border-red-700 text-red-200 px-4 py-3 rounded-xl text-sm flex items-start gap-3">
+            <i class="fa-solid fa-triangle-exclamation text-red-400 mt-0.5"></i>
+            <div>Din browser blokerer lige nu for lokal lagring (f.eks. i privat/incognito-tilstand). Åbn siden i en normal browser for at gemme dine kampe permanent.</div>
+        </div>
+
+        <!-- ACTIVE GAMEPLAN SHEET -->
+        <article class="print-sheet bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-800">
+
+            <!-- DARK PRO HEADER -->
+            <header class="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-white p-5 sm:p-7 border-b-4 border-amber-500">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+                    <div>
+                        <div class="font-display text-xs tracking-[0.2em] uppercase text-amber-400 mb-1">Personligt Præstationssystem</div>
+                        <h1 class="font-display text-3xl sm:text-4xl tracking-wide uppercase leading-none text-white">Min Kamp-Gameplan</h1>
+                    </div>
+                    <div class="flex items-center gap-2 self-start sm:self-auto">
+                        <span id="headerStatusBadge" class="inline-flex items-center gap-1.5 font-display text-xs tracking-wider uppercase px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40">
+                            <i class="fa-solid fa-pen-to-square text-[10px]"></i> Aktiv kamp
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Match Meta Inputs -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label for="f-dato" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Dato</label>
+                        <input id="f-dato" data-field="dato" type="date" class="w-full bg-white/10 border-b-2 border-slate-600 focus:border-amber-400 focus:bg-white/15 text-white text-sm font-medium px-3 py-2 rounded-t-md outline-none transition">
+                    </div>
+                    <div>
+                        <label for="f-modstander" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Modstander &amp; Niveau</label>
+                        <input id="f-modstander" data-field="modstander" type="text" placeholder="F.eks. Odense (Tophold)" class="w-full bg-white/10 border-b-2 border-slate-600 focus:border-amber-400 focus:bg-white/15 text-white placeholder-slate-400 text-sm font-medium px-3 py-2 rounded-t-md outline-none transition">
+                    </div>
+                    <div>
+                        <label for="f-rolle" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Min Position &amp; Rolle</label>
+                        <input id="f-rolle" data-field="rolle" type="text" placeholder="F.eks. Start / Indskifter / Defensiv nøgle" class="w-full bg-white/10 border-b-2 border-slate-600 focus:border-amber-400 focus:bg-white/15 text-white placeholder-slate-400 text-sm font-medium px-3 py-2 rounded-t-md outline-none transition">
+                    </div>
+                </div>
+            </header>
+
+            <!-- MAIN FORM SECTIONS -->
+            <div class="p-4 sm:p-6 space-y-5">
+
+                <!-- FASE 1: FØR KAMPEN -->
+                <section class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-lg bg-cyan-600 text-white font-display font-bold text-sm flex items-center justify-center">1</span>
+                            <h2 class="font-display text-lg tracking-wide uppercase text-slate-900">Før kampen: Klarhed &amp; Fokuspunkter</h2>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Udfyldes før kamp (3 min.)</span>
+                    </div>
+
+                    <div class="p-4 sm:p-5 space-y-5">
+                        <!-- Checklist -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pb-4 border-b border-dashed border-slate-200">
+                            <label class="flex items-start gap-3 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer transition">
+                                <input type="checkbox" data-field="chkSoevn" class="mt-0.5 w-5 h-5 rounded accent-cyan-600 cursor-pointer shrink-0">
+                                <span class="text-sm leading-snug text-slate-700">
+                                    <strong class="block text-slate-900">Søvn &amp; ro</strong>
+                                    Mobil væk fra sengen aftenen før
+                                </span>
+                            </label>
+                            <label class="flex items-start gap-3 p-3 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer transition">
+                                <input type="checkbox" data-field="chkMad" class="mt-0.5 w-5 h-5 rounded accent-cyan-600 cursor-pointer shrink-0">
+                                <span class="text-sm leading-snug text-slate-700">
+                                    <strong class="block text-slate-900">Brændstof &amp; væske</strong>
+                                    Solidt måltid 1,5–2,5 timer før start
+                                </span>
+                            </label>
+                            <div class="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+                                <input type="checkbox" data-field="chkRitual" class="mt-0.5 w-5 h-5 rounded accent-cyan-600 cursor-pointer shrink-0">
+                                <div class="w-full">
+                                    <span class="block text-sm font-bold text-slate-900 leading-snug">Overgangsritual (Elev → Atlet)</span>
+                                    <input type="text" data-field="ritualText" placeholder="F.eks. 2 min. ro + snør sko i stilhed" class="mt-1 w-full bg-transparent border-b border-slate-300 focus:border-cyan-600 text-sm text-slate-800 placeholder-slate-400 py-0.5 outline-none">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3 Controllable Focus Points -->
+                        <div>
+                            <div class="flex flex-wrap items-baseline justify-between gap-1 mb-3">
+                                <h3 class="text-sm font-bold text-slate-900">Mine 2–3 kontrollerbare fokuspunkter i dag</h3>
+                                <span class="text-xs text-slate-500">Kun handlinger du styrer 100 % selv – ingen resultatmål</span>
+                            </div>
+                            <div class="space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-7 h-7 rounded-full bg-cyan-50 border-2 border-cyan-600 text-cyan-700 font-display font-bold text-xs flex items-center justify-center shrink-0">1</span>
+                                    <input type="text" data-field="fp1" placeholder="F.eks. Orientér over skulderen før hver boldmodtagelse..." class="w-full border-b-2 border-slate-200 focus:border-cyan-600 bg-transparent py-2 px-1 text-sm sm:text-base text-slate-900 placeholder-slate-400 outline-none transition">
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <span class="w-7 h-7 rounded-full bg-cyan-50 border-2 border-cyan-600 text-cyan-700 font-display font-bold text-xs flex items-center justify-center shrink-0">2</span>
+                                    <input type="text" data-field="fp2" placeholder="F.eks. Fuld sprint i returløb de første 3 sek. efter boldtab..." class="w-full border-b-2 border-slate-200 focus:border-cyan-600 bg-transparent py-2 px-1 text-sm sm:text-base text-slate-900 placeholder-slate-400 outline-none transition">
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <span class="w-7 h-7 rounded-full bg-cyan-50 border-2 border-cyan-600 text-cyan-700 font-display font-bold text-xs flex items-center justify-center shrink-0">3</span>
+                                    <input type="text" data-field="fp3" placeholder="(Valgfrit 3. fokuspunkt)" class="w-full border-b-2 border-slate-200 focus:border-cyan-600 bg-transparent py-2 px-1 text-sm sm:text-base text-slate-900 placeholder-slate-400 outline-none transition">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- FASE 2: START-ANKERET -->
+                <section class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-display font-bold text-sm flex items-center justify-center">2</span>
+                            <h2 class="font-display text-lg tracking-wide uppercase text-slate-900">De første 5 minutter: Mit Start-anker</h2>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kom direkte i Zone 1</span>
+                    </div>
+
+                    <div class="p-4 sm:p-5">
+                        <div class="bg-amber-50 border border-amber-300 border-l-4 border-l-amber-500 rounded-lg p-3.5 sm:p-4 flex items-start sm:items-center gap-3.5">
+                            <div class="w-10 h-10 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center text-lg shrink-0 shadow-sm">
+                                <i class="fa-solid fa-bolt"></i>
+                            </div>
+                            <div class="w-full">
+                                <label for="f-start" class="block text-xs font-bold uppercase tracking-wider text-amber-900 mb-1">Min ene simple, 100 % kontrollerbare start-aktion fra første fløjt:</label>
+                                <input id="f-start" data-field="startAnker" type="text" placeholder="F.eks. Spil første 3 afleveringer hårdt og simpelt / vind første duel / høj lyd" class="w-full bg-transparent border-b-2 border-amber-400 focus:border-amber-600 text-slate-900 font-semibold text-sm sm:text-base py-1 outline-none placeholder-amber-700/50">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- FASE 3: NØDPLANEN -->
+                <section class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-lg bg-slate-900 text-white font-display font-bold text-sm flex items-center justify-center">3</span>
+                            <h2 class="font-display text-lg tracking-wide uppercase text-slate-900">Nødplanen: Når jeg eller holdet ikke lykkes</h2>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Besluttes før kampen (Koldt System 2)</span>
+                    </div>
+
+                    <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-slate-50 border border-slate-200 border-t-4 border-t-cyan-600 rounded-lg p-3.5 flex flex-col">
+                            <div class="font-display text-sm uppercase tracking-wider text-slate-900 flex items-center gap-2 mb-1">
+                                <i class="fa-solid fa-power-off text-cyan-600"></i> Fysisk Reset
+                            </div>
+                            <p class="text-xs text-slate-500 mb-2">1–2 sek. handling der sletter fejlen (f.eks. dybt åndedrag, klap).</p>
+                            <textarea data-field="resetFysisk" rows="3" placeholder="Skriv dit fysiske anker..." class="w-full bg-white border border-slate-200 focus:border-cyan-600 rounded-md p-2 text-sm text-slate-900 placeholder-slate-400 outline-none resize-none mt-auto"></textarea>
+                        </div>
+
+                        <div class="bg-slate-50 border border-slate-200 border-t-4 border-t-amber-500 rounded-lg p-3.5 flex flex-col">
+                            <div class="font-display text-sm uppercase tracking-wider text-slate-900 flex items-center gap-2 mb-1">
+                                <i class="fa-solid fa-comment-dots text-amber-600"></i> Min Instruktion
+                            </div>
+                            <p class="text-xs text-slate-500 mb-2">2–4 ord til kroppen (f.eks. "Ned i knæ", "Næste duel").</p>
+                            <textarea data-field="resetOrd" rows="3" placeholder="Skriv dine instruktions-ord..." class="w-full bg-white border border-slate-200 focus:border-amber-500 rounded-md p-2 text-sm text-slate-900 placeholder-slate-400 outline-none resize-none mt-auto"></textarea>
+                        </div>
+
+                        <div class="bg-slate-50 border border-slate-200 border-t-4 border-t-emerald-600 rounded-lg p-3.5 flex flex-col">
+                            <div class="font-display text-sm uppercase tracking-wider text-slate-900 flex items-center gap-2 mb-1">
+                                <i class="fa-solid fa-people-group text-emerald-600"></i> Hold-Ankeret
+                            </div>
+                            <p class="text-xs text-slate-500 mb-2">Mit kropssprog &amp; bidrag hvis holdet er bagud eller presset.</p>
+                            <textarea data-field="holdAnker" rows="3" placeholder="Hvordan løfter du holdet?" class="w-full bg-white border border-slate-200 focus:border-emerald-600 rounded-md p-2 text-sm text-slate-900 placeholder-slate-400 outline-none resize-none mt-auto"></textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- FASE 4: EFTER KAMPEN -->
+                <section class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm">
+                    <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white font-display font-bold text-sm flex items-center justify-center">4</span>
+                            <h2 class="font-display text-lg tracking-wide uppercase text-slate-900">Efter kampen: Evaluering &amp; Lukning</h2>
+                        </div>
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Senest 24 timer efter slutfløjt</span>
+                    </div>
+
+                    <div class="p-4 sm:p-5 space-y-5">
+                        <!-- Traffic Light Evaluation -->
+                        <div>
+                            <div class="flex flex-wrap items-baseline justify-between gap-1 mb-3">
+                                <h3 class="text-sm font-bold text-slate-900">Score på dine fokuspunkter fra Fase 1</h3>
+                                <span class="text-xs text-slate-500">Vurdér din proces – uanset om I vandt eller tabte</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <!-- Score 1 -->
+                                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+                                    <div class="text-xs font-bold uppercase tracking-wider text-slate-900">Fokuspunkt 1</div>
+                                    <div id="preview-fp1" class="text-xs text-slate-500 truncate mb-2.5 min-h-[16px]">Ikke udfyldt endnu</div>
+                                    <div class="grid grid-cols-3 gap-1.5" data-score-group="score1">
+                                        <button type="button" data-val="green" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Grøn
+                                        </button>
+                                        <button type="button" data-val="yellow" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Gul
+                                        </button>
+                                        <button type="button" data-val="red" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Rød
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Score 2 -->
+                                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+                                    <div class="text-xs font-bold uppercase tracking-wider text-slate-900">Fokuspunkt 2</div>
+                                    <div id="preview-fp2" class="text-xs text-slate-500 truncate mb-2.5 min-h-[16px]">Ikke udfyldt endnu</div>
+                                    <div class="grid grid-cols-3 gap-1.5" data-score-group="score2">
+                                        <button type="button" data-val="green" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Grøn
+                                        </button>
+                                        <button type="button" data-val="yellow" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Gul
+                                        </button>
+                                        <button type="button" data-val="red" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Rød
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Score 3 -->
+                                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+                                    <div class="text-xs font-bold uppercase tracking-wider text-slate-900">Fokuspunkt 3</div>
+                                    <div id="preview-fp3" class="text-xs text-slate-500 truncate mb-2.5 min-h-[16px]">Valgfri</div>
+                                    <div class="grid grid-cols-3 gap-1.5" data-score-group="score3">
+                                        <button type="button" data-val="green" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Grøn
+                                        </button>
+                                        <button type="button" data-val="yellow" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Gul
+                                        </button>
+                                        <button type="button" data-val="red" class="score-btn py-2 px-1 rounded-md border border-slate-200 bg-white text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                                            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>Rød
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2-1-Luk -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="bg-emerald-50/70 border border-emerald-200 rounded-lg p-4">
+                                <div class="font-display text-sm uppercase tracking-wider text-emerald-800 flex items-center gap-2 mb-2.5">
+                                    <i class="fa-solid fa-check-double"></i> 2 konkrete ting, der lykkedes i dag
+                                </div>
+                                <div class="space-y-2.5">
+                                    <input type="text" data-field="good1" placeholder="1. Noget du gjorde godt..." class="w-full bg-white border border-emerald-200 focus:border-emerald-500 rounded-md px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none">
+                                    <input type="text" data-field="good2" placeholder="2. Endnu en ting der fungerede..." class="w-full bg-white border border-emerald-200 focus:border-emerald-500 rounded-md px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none">
+                                </div>
+                            </div>
+
+                            <div class="bg-cyan-50/70 border border-cyan-200 rounded-lg p-4 flex flex-col">
+                                <div class="font-display text-sm uppercase tracking-wider text-cyan-900 flex items-center gap-2 mb-2.5">
+                                    <i class="fa-solid fa-wrench"></i> 1 ting med til næste træning
+                                </div>
+                                <textarea data-field="nextTraining" rows="3" placeholder="Den ene konkrete justering, du tager med til næste træningspas..." class="w-full flex-grow bg-white border border-cyan-200 focus:border-cyan-600 rounded-md px-3 py-2 text-sm text-slate-900 placeholder-slate-400 outline-none resize-none"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Closure Bar -->
+                        <div class="bg-slate-900 text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <label class="flex items-start sm:items-center gap-3.5 cursor-pointer">
+                                <input type="checkbox" id="chkClosed" data-field="closed" class="mt-1 sm:mt-0 w-6 h-6 rounded accent-amber-500 cursor-pointer shrink-0">
+                                <div>
+                                    <div class="font-display text-base tracking-wider uppercase text-amber-400">Kampen er lukket &amp; arkiveret</div>
+                                    <div class="text-xs text-slate-300">Læringen er skrevet ned. Filen er lukket – fokus er på næste træning.</div>
+                                </div>
+                            </label>
+                            <div class="flex items-center gap-2 text-xs text-slate-400 self-end sm:self-center">
+                                <span class="uppercase tracking-wider">Lukket:</span>
+                                <input type="text" data-field="closedAt" placeholder="dd/mm kl. tt:mm" class="w-32 bg-slate-800 border border-slate-700 focus:border-amber-400 rounded px-2.5 py-1.5 text-xs text-white text-center outline-none">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- SHEET FOOTER -->
+            <footer class="bg-slate-50 border-t border-slate-200 px-5 py-3 flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500 font-medium">
+                <span><strong class="text-slate-800">A-Game</strong> er en bonus &nbsp;•&nbsp; <strong class="text-slate-800">B-Game</strong> vinder sæsonen &nbsp;•&nbsp; <strong class="text-slate-800">C-Game</strong> kræver disciplin</span>
+                <span class="font-display uppercase tracking-wider text-slate-400">Min Kamp-Gameplan</span>
+            </footer>
+        </article>
+
+        <!-- ARCHIVE SECTION: PREVIOUS MATCHES (Hidden on print) -->
+        <section class="no-print mt-10" aria-labelledby="archiveHeading">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 px-1">
+                <div>
+                    <h2 id="archiveHeading" class="font-display text-2xl tracking-wider uppercase text-white flex items-center gap-2.5">
+                        <i class="fa-solid fa-box-archive text-amber-400"></i>
+                        <span>Arkiv: Dine tidligere kampe</span>
+                        <span id="archiveCount" class="text-sm font-sans font-bold bg-slate-800 text-amber-400 border border-slate-700 px-2.5 py-0.5 rounded-full">1</span>
+                    </h2>
+                    <p class="text-sm text-slate-400 mt-0.5">Klik på en kamp for at åbne, se eller opdatere din evaluering.</p>
+                </div>
+
+                <button type="button" id="btnNewMatchBottom" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 font-semibold text-sm px-4 py-2 rounded-lg transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-plus"></i> Opret ny kamp
+                </button>
+            </div>
+
+            <!-- Match History List -->
+            <div id="archiveList" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <!-- Rendered dynamically by JS -->
+            </div>
+
+            <!-- Device Storage Info Note -->
+            <div class="mt-6 bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-slate-400">
+                <i class="fa-solid fa-mobile-screen-button text-cyan-400 text-base mt-0.5 shrink-0"></i>
+                <div>
+                    <strong class="text-slate-200">Sådan gemmes dine kampe:</strong> Alle dine gameplans gemmes automatisk og privat i browseren på <em>denne</em> enhed. Brug derfor altid samme telefon/computer og samme browser – og tilføj gerne siden til din hjemmeskærm som en app.
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- CUSTOM CONFIRMATION MODAL (No browser alert/confirm) -->
+    <div id="confirmModal" class="hidden no-print fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-6 shadow-2xl text-white">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-red-500/15 text-red-400 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-trash-can"></i>
+                </div>
+                <h3 class="font-display text-xl uppercase tracking-wide">Slet denne kamp?</h3>
+            </div>
+            <p id="confirmModalText" class="text-sm text-slate-300 mb-6">Er du sikker på, at du vil slette denne gameplan fra dit arkiv? Handlingen kan ikke fortrydes.</p>
+            <div class="flex justify-end gap-2.5">
+                <button type="button" id="btnCancelDelete" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium cursor-pointer transition">Annuller</button>
+                <button type="button" id="btnConfirmDelete" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold cursor-pointer transition">Slet kamp</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 pointer-events-none transition-all duration-300 bg-slate-900 border border-amber-500/50 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-medium">
+        <i class="fa-solid fa-circle-check text-amber-400"></i>
+        <span id="toastText">Ny kamp oprettet</span>
+    </div>
+
+    <script>
+        /**
+         * MIN KAMP-GAMEPLAN - Lokal Web-App med Auto-Save og Kamp-Arkiv
+         * Gemmer alle kampe i browserens localStorage under nøglen STORAGE_KEY.
+         */
+        const STORAGE_KEY = 'min_kamp_gameplan_matches_v1';
+
+        let matches = [];
+        let activeMatchId = null;
+        let pendingDeleteId = null;
+        let storageAvailable = true;
+        let toastTimer = null;
+
+        // Helper: format today's date as YYYY-MM-DD for <input type="date">
+        function getTodayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const local = new Date(now.getTime() - offset * 60000);
+            return local.toISOString().split('T')[0];
+        }
+
+        // Helper: format readable timestamp for closure field
+        function getNowStamp() {
+            const now = new Date();
+            const d = String(now.getDate()).padStart(2, '0');
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const h = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            return `${d}/${m} kl. ${h}:${min}`;
+        }
+
+        // Helper: format YYYY-MM-DD to dd/mm/yyyy for archive display
+        function formatDanishDate(iso) {
+            if (!iso) return 'Ingen dato';
+            const parts = iso.split('-');
+            if (parts.length !== 3) return iso;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        // Helper: create a blank match object
+        function createEmptyMatch() {
+            return {
+                id: 'kamp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                createdAt: Date.now(),
+                updatedAt: Date.now(),
+                dato: getTodayISO(),
+                modstander: '',
+                rolle: '',
+                chkSoevn: false,
+                chkMad: false,
+                chkRitual: false,
+                ritualText: '',
+                fp1: '',
+                fp2: '',
+                fp3: '',
+                startAnker: '',
+                resetFysisk: '',
+                resetOrd: '',
+                holdAnker: '',
+                score1: '',
+                score2: '',
+                score3: '',
+                good1: '',
+                good2: '',
+                nextTraining: '',
+                closed: false,
+                closedAt: ''
+            };
+        }
+
+        // Load matches safely from localStorage
+        function loadMatches() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        matches = parsed;
+                        return;
+                    }
+                }
+            } catch (err) {
+                storageAvailable = false;
+                document.getElementById('storageWarning').classList.remove('hidden');
+            }
+
+            // Initialize with one fresh match if none exist
+            const first = createEmptyMatch();
+            matches = [first];
+            saveMatches();
+        }
+
+        // Save matches safely to localStorage
+        function saveMatches() {
+            if (!storageAvailable) return;
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(matches));
+                flashSaveIndicator();
+            } catch (err) {
+                storageAvailable = false;
+                document.getElementById('storageWarning').classList.remove('hidden');
+            }
+        }
+
+        function flashSaveIndicator() {
+            const el = document.getElementById('saveStatus');
+            if (!el) return;
+            el.innerHTML = '<i class="fa-solid fa-circle-check text-[10px]"></i><span>Gemt automatisk</span>';
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const text = document.getElementById('toastText');
+            text.textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 2600);
+        }
+
+        // Get currently active match object
+        function getActiveMatch() {
+            return matches.find(m => m.id === activeMatchId) || matches[0];
+        }
+
+        // Render active match data into all form inputs
+        function renderActiveMatch() {
+            const match = getActiveMatch();
+            if (!match) return;
+            activeMatchId = match.id;
+
+            // Populate standard inputs and checkboxes
+            document.querySelectorAll('[data-field]').forEach(el => {
+                const key = el.dataset.field;
+                if (el.type === 'checkbox') {
+                    el.checked = Boolean(match[key]);
+                } else {
+                    el.value = match[key] || '';
+                }
+            });
+
+            // Update traffic-light score buttons
+            ['score1', 'score2', 'score3'].forEach(group => {
+                updateScoreButtonsUI(group, match[group] || '');
+            });
+
+            // Sync focus point previews into Phase 4
+            updateFocusPreviews(match);
+
+            // Update header badge
+            updateHeaderBadge(match);
+
+            // Re-render archive so active highlight stays in sync
+            renderArchive();
+        }
+
+        function updateFocusPreviews(match) {
+            document.getElementById('preview-fp1').textContent = match.fp1.trim() || 'Ikke udfyldt endnu';
+            document.getElementById('preview-fp2').textContent = match.fp2.trim() || 'Ikke udfyldt endnu';
+            document.getElementById('preview-fp3').textContent = match.fp3.trim() || 'Valgfri';
+        }
+
+        function updateHeaderBadge(match) {
+            const badge = document.getElementById('headerStatusBadge');
+            if (match.closed) {
+                badge.className = 'inline-flex items-center gap-1.5 font-display text-xs tracking-wider uppercase px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                badge.innerHTML = '<i class="fa-solid fa-lock text-[10px]"></i> Kamp lukket';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 font-display text-xs tracking-wider uppercase px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40';
+                badge.innerHTML = '<i class="fa-solid fa-pen-to-square text-[10px]"></i> Aktiv kamp';
+            }
+        }
+
+        function updateScoreButtonsUI(group, selectedVal) {
+            const container = document.querySelector(`[data-score-group="${group}"]`);
+            if (!container) return;
+
+            container.querySelectorAll('.score-btn').forEach(btn => {
+                const val = btn.dataset.val;
+                // Reset base styling
+                btn.className = 'score-btn py-2 px-1 rounded-md border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition';
+
+                if (val === selectedVal) {
+                    if (val === 'green') {
+                        btn.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-900', 'ring-1', 'ring-emerald-500');
+                    } else if (val === 'yellow') {
+                        btn.classList.add('bg-amber-50', 'border-amber-500', 'text-amber-900', 'ring-1', 'ring-amber-500');
+                    } else if (val === 'red') {
+                        btn.classList.add('bg-red-50', 'border-red-500', 'text-red-900', 'ring-1', 'ring-red-500');
+                    }
+                } else {
+                    btn.classList.add('bg-white', 'border-slate-200', 'text-slate-600', 'hover:bg-slate-100');
+                }
+            });
+        }
+
+        // Helper for traffic-light dot in archive cards
+        function renderScoreDot(val) {
+            if (val === 'green') return '<span class="w-3 h-3 rounded-full bg-emerald-500 inline-block" title="Grøn"></span>';
+            if (val === 'yellow') return '<span class="w-3 h-3 rounded-full bg-amber-400 inline-block" title="Gul"></span>';
+            if (val === 'red') return '<span class="w-3 h-3 rounded-full bg-red-500 inline-block" title="Rød"></span>';
+            return '<span class="w-3 h-3 rounded-full bg-slate-700 inline-block" title="Ikke vurderet"></span>';
+        }
+
+        // Escape HTML safely for archive rendering
+        function escapeHTML(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Render the match archive list at the bottom
+        function renderArchive() {
+            const list = document.getElementById('archiveList');
+            const countEl = document.getElementById('archiveCount');
+            countEl.textContent = matches.length;
+
+            // Sort newest first
+            const sorted = [...matches].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+            list.innerHTML = sorted.map(m => {
+                const isActive = m.id === activeMatchId;
+                const title = m.modstander.trim() ? escapeHTML(m.modstander) : 'Ny kamp (uden modstander)';
+                const role = m.rolle.trim() ? escapeHTML(m.rolle) : 'Ingen rolle angivet';
+                const dateText = formatDanishDate(m.dato);
+
+                const borderClass = isActive
+                    ? 'border-amber-500 bg-slate-900 ring-1 ring-amber-500/40'
+                    : 'border-slate-800 bg-slate-900/70 hover:border-slate-600 hover:bg-slate-900';
+
+                const statusPill = m.closed
+                    ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Lukket ✓</span>'
+                    : '<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">I gang</span>';
+
+                const activeTag = isActive
+                    ? '<span class="text-[10px] font-display uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold">Åben nu</span>'
+                    : '';
+
+                const trainingSnippet = m.nextTraining.trim()
+                    ? `<div class="mt-2.5 pt-2 border-t border-slate-800 text-xs text-cyan-300 truncate"><i class="fa-solid fa-wrench mr-1.5 text-[10px]"></i>${escapeHTML(m.nextTraining)}</div>`
+                    : '';
+
+                return `
+                    <div data-open-id="${m.id}" class="archive-card cursor-pointer rounded-xl border p-4 transition shadow-md flex flex-col justify-between ${borderClass}">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-1.5">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-semibold text-slate-400"><i class="fa-regular fa-calendar mr-1"></i>${dateText}</span>
+                                    ${activeTag}
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    ${statusPill}
+                                    ${matches.length > 1 ? `
+                                        <button type="button" data-delete-id="${m.id}" class="delete-btn text-slate-500 hover:text-red-400 p-1 rounded transition cursor-pointer" title="Slet kamp">
+                                            <i class="fa-solid fa-trash-can text-xs"></i>
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            </div>
+
+                            <h3 class="font-display text-lg uppercase tracking-wide text-white leading-tight truncate">${title}</h3>
+                            <p class="text-xs text-slate-400 truncate mt-0.5">${role}</p>
+                        </div>
+
+                        <div>
+                            <div class="mt-3 flex items-center justify-between text-xs text-slate-400">
+                                <span>Fokus-score:</span>
+                                <div class="flex items-center gap-1.5">
+                                    ${renderScoreDot(m.score1)}
+                                    ${renderScoreDot(m.score2)}
+                                    ${renderScoreDot(m.score3)}
+                                </div>
+                            </div>
+                            ${trainingSnippet}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Create and switch to a brand-new match
+        function startNewMatch() {
+            const newMatch = createEmptyMatch();
+            matches.unshift(newMatch);
+            activeMatchId = newMatch.id;
+            saveMatches();
+            renderActiveMatch();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast('Ny kamp oprettet – din forrige kamp er gemt i arkivet');
+            setTimeout(() => {
+                const modstanderInput = document.getElementById('f-modstander');
+                if (modstanderInput) modstanderInput.focus();
+            }, 350);
+        }
+
+        // Open delete confirmation modal
+        function openDeleteModal(id) {
+            const target = matches.find(m => m.id === id);
+            if (!target) return;
+            pendingDeleteId = id;
+            const name = target.modstander.trim() || formatDanishDate(target.dato);
+            document.getElementById('confirmModalText').textContent = `Er du sikker på, at du vil slette "${name}" fra dit arkiv? Handlingen kan ikke fortrydes.`;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            document.getElementById('confirmModal').classList.add('hidden');
+        }
+
+        function confirmDeleteMatch() {
+            if (!pendingDeleteId) return;
+            matches = matches.filter(m => m.id !== pendingDeleteId);
+            if (matches.length === 0) {
+                matches.push(createEmptyMatch());
+            }
+            if (activeMatchId === pendingDeleteId) {
+                activeMatchId = matches[0].id;
+            }
+            saveMatches();
+            renderActiveMatch();
+            closeDeleteModal();
+            showToast('Kamp slettet fra arkivet');
+        }
+
+        // Bind all event listeners
+        function initEvents() {
+            // Auto-save on all text, date, textarea, and checkbox fields
+            document.querySelectorAll('[data-field]').forEach(el => {
+                const eventName = (el.type === 'checkbox' || el.type === 'date') ? 'change' : 'input';
+                el.addEventListener(eventName, () => {
+                    const match = getActiveMatch();
+                    if (!match) return;
+                    const key = el.dataset.field;
+                    match[key] = el.type === 'checkbox' ? el.checked : el.value;
+                    match.updatedAt = Date.now();
+
+                    // Auto-fill timestamp when checking "Kampen er lukket"
+                    if (key === 'closed') {
+                        if (match.closed && !match.closedAt.trim()) {
+                            match.closedAt = getNowStamp();
+                            const closedAtInput = document.querySelector('[data-field="closedAt"]');
+                            if (closedAtInput) closedAtInput.value = match.closedAt;
+                        }
+                        updateHeaderBadge(match);
+                    }
+
+                    if (key === 'fp1' || key === 'fp2' || key === 'fp3') {
+                        updateFocusPreviews(match);
+                    }
+
+                    saveMatches();
+                    renderArchive();
+                });
+            });
+
+            // Traffic-light score buttons
+            document.querySelectorAll('[data-score-group]').forEach(groupEl => {
+                const groupKey = groupEl.dataset.scoreGroup;
+                groupEl.querySelectorAll('.score-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const match = getActiveMatch();
+                        if (!match) return;
+                        const val = btn.dataset.val;
+                        // Allow toggling off if clicked again
+                        match[groupKey] = (match[groupKey] === val) ? '' : val;
+                        match.updatedAt = Date.now();
+                        updateScoreButtonsUI(groupKey, match[groupKey]);
+                        saveMatches();
+                        renderArchive();
+                    });
+                });
+            });
+
+            // New Match buttons (top & bottom)
+            document.getElementById('btnNewMatch').addEventListener('click', startNewMatch);
+            document.getElementById('btnNewMatchBottom').addEventListener('click', startNewMatch);
+
+            // Archive click delegation (open match or delete match)
+            document.getElementById('archiveList').addEventListener('click', (e) => {
+                const delBtn = e.target.closest('.delete-btn');
+                if (delBtn) {
+                    e.stopPropagation();
+                    openDeleteModal(delBtn.dataset.deleteId);
+                    return;
+                }
+
+                const card = e.target.closest('.archive-card');
+                if (card) {
+                    const id = card.dataset.openId;
+                    if (id && id !== activeMatchId) {
+                        activeMatchId = id;
+                        renderActiveMatch();
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                        showToast('Tidligere kamp åbnet');
+                    }
+                }
+            });
+
+            // Delete modal buttons
+            document.getElementById('btnCancelDelete').addEventListener('click', closeDeleteModal);
+            document.getElementById('btnConfirmDelete').addEventListener('click', confirmDeleteMatch);
+            document.getElementById('confirmModal').addEventListener('click', (e) => {
+                if (e.target.id === 'confirmModal') closeDeleteModal();
+            });
+        }
+
+        // Boot app
+        window.addEventListener('DOMContentLoaded', () => {
+            loadMatches();
+            activeMatchId = matches[0].id;
+            initEvents();
+            renderActiveMatch();
+        });
+    </script>
+</body>
+</html>
